@@ -1,7 +1,8 @@
 # Musicbox for Omarchy
 
-A bar widget for [Omarchy](https://omarchy.org) that puts your music app in the bar:
-[Plexamp](https://www.plex.tv/plexamp/) or [Spotify](https://www.spotify.com/download/linux/).
+A bar widget for [Omarchy](https://omarchy.org) that puts your music in the bar:
+[Plexamp](https://www.plex.tv/plexamp/), [Spotify](https://www.spotify.com/download/linux/) or
+live radio from the [Radio Atlas](https://github.com/AksharP5/omarchy-radio-atlas) plugin.
 A single icon opens a card with what is playing and the controls, and lets you pick the source,
 while the app itself keeps running out of sight.
 
@@ -9,7 +10,7 @@ while the app itself keeps running out of sight.
 
 ## Features
 
-- **Pick the source**: Plexamp, Spotify, or **Auto**, which follows whichever app is playing.
+- **Pick the source**: Plexamp, Spotify, Radio Atlas, or **Auto**, which follows whichever is playing.
   The choice is remembered.
 - **Just the app's mark on the bar**: bright while playing, faded while paused or closed.
 - **Now playing card**: cover art, title, artist and album.
@@ -28,6 +29,9 @@ You need at least one of the desktop apps for Linux:
 
 - Plexamp: the AppImage with a `plexamp.desktop` entry, or the Flatpak.
 - Spotify: the `spotify` package (`omarchy pkg aur add spotify`) or the Flatpak.
+- Radio Atlas: the `akshar.radio-atlas` plugin
+  (`omarchy plugin add https://github.com/AksharP5/omarchy-radio-atlas.git --enable`). The Radio
+  button shows up only when it is installed.
 
 ```bash
 omarchy plugin add https://github.com/halprez/omarchy-musicbox.git --enable
@@ -57,10 +61,17 @@ running app over MPRIS. Free and Premium accounts both work.
 
 | In the card | |
 |---|---|
-| Auto · Plexamp · Spotify | Choose which app the widget controls |
+| Auto · Plexamp · Spotify · Radio | Choose what the widget controls |
 | Seek bar | Drag to jump within the track |
-| Show *app* | Bring the full app window up (starts it if needed) |
+| Show *app* | Bring the full app window up (starts it if needed); for Radio Atlas, open its globe |
 | Hide | Put it back in its drawer; the music keeps playing |
+
+### Radio Atlas
+
+Radio Atlas plays stations through its own player and publishes them over MPRIS, so the card shows
+the station, its logo, previous / next station, play / pause and volume. Middle click on the bar
+resumes the last station when the radio is stopped, and **Show Radio Atlas** opens its globe to
+pick a station. There is no window to hide, so the card has no Hide button for it.
 
 ### The drawers
 
@@ -90,7 +101,7 @@ For keybindings or scripts:
 
 ```bash
 omarchy-shell halprez.musicbox toggle             # open/close the card
-omarchy-shell halprez.musicbox setSource spotify  # auto, plexamp or spotify
+omarchy-shell halprez.musicbox setSource spotify  # auto, plexamp, spotify or radio
 omarchy-shell halprez.musicbox playPause
 omarchy-shell halprez.musicbox next
 omarchy-shell halprez.musicbox previous
@@ -109,10 +120,12 @@ o.bind("SUPER + SHIFT + P", "Musicbox", "omarchy-shell halprez.musicbox toggle")
 
 - The widget only reads what the apps publish over MPRIS on your session bus, and makes no network
   requests of its own. Cover art is whatever URL the app provides (Spotify's comes from its
-  image CDN over HTTPS) and is loaded only while the card is open.
+  image CDN over HTTPS; Radio Atlas's are station logos it has already cached on disk) and is
+  loaded only while the card is open.
 - It stores one thing: the source you picked, in `~/.local/state/halprez.musicbox-source`.
-- Track metadata is shown as plain text and clipped, and the only commands it runs are its own
-  `bin/musicbox` with a fixed source name.
+- Track metadata is shown as plain text and clipped. The only commands it runs are its own
+  `bin/musicbox` with a fixed source name, and for Radio Atlas its `radio-player resume` and
+  `omarchy-shell shell summon akshar.radio-atlas`.
 
 ## Troubleshooting
 
@@ -122,9 +135,9 @@ o.bind("SUPER + SHIFT + P", "Musicbox", "omarchy-shell halprez.musicbox toggle")
 
 ## Notes
 
-- Not affiliated with Plex or Spotify. The Plexamp mark comes from the icon Plexamp ships and belongs
+- Not affiliated with Plex, Spotify or Radio Atlas. The Plexamp mark comes from the icon Plexamp ships and belongs
   to Plex; the Spotify icon is a trademark of Spotify AB.
-- Tested with Plexamp 4.13 and Spotify 1.3.12 on Omarchy with Hyprland 0.57 (Lua config).
+- Tested with Plexamp 4.13, Spotify 1.3.12 and Radio Atlas 0.2.0 on Omarchy with Hyprland 0.57 (Lua config).
 
 ## Uninstall
 

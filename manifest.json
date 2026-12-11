@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "id": "halprez.musicbox",
   "name": "Musicbox",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "halprez",
   "license": "MIT",
-  "description": "Plexamp and Spotify in the Omarchy bar: pick a source (or follow whichever is playing), see now playing, control playback, seek, shuffle, repeat and volume, with each app kept running in a hidden Hyprland drawer.",
+  "description": "Plexamp, Spotify and Radio Atlas in the Omarchy bar: pick a source (or follow whichever is playing), see now playing, control playback, seek, shuffle, repeat and volume, with each app kept running in a hidden Hyprland drawer.",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Musicbox",
-    "description": "See what Plexamp or Spotify is playing and control it from the bar.",
+    "description": "See what Plexamp, Spotify or Radio Atlas is playing and control it from the bar.",
     "category": "Media",
     "allowMultiple": false,
     "defaultSection": "right"

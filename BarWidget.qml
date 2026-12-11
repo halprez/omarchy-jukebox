@@ -6,13 +6,13 @@ import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 
-// Plexamp and Spotify in the bar. Both publish themselves over MPRIS, so this
-// widget picks the chosen app's player out of Mpris.players and drives it
-// directly.
+// Plexamp, Spotify and Radio Atlas in the bar. All of them publish themselves
+// over MPRIS, so this widget picks the chosen source's player out of
+// Mpris.players and drives it directly.
 //
-//   left/right click  popup: source picker (Auto, Plexamp, Spotify), cover
-//                     art, track, progress, controls, volume, show or hide
-//                     the full app window
+//   left/right click  popup: source picker (Auto, Plexamp, Spotify, Radio),
+//                     cover art, track, progress, controls, volume, show or
+//                     hide the full app
 //   middle click      play / pause (launches the app when it is not running)
 //   scroll            previous / next track
 BarWidget {
@@ -21,10 +21,28 @@ BarWidget {
 
   // ----------------------------------------------------------------- sources
 
-  readonly property var sources: [
-    { id: "plexamp", name: "Plexamp", logo: Qt.resolvedUrl("assets/plexamp-mark.svg"), logoSize: Qt.size(96, 75) },
-    { id: "spotify", name: "Spotify", logo: Qt.resolvedUrl("assets/spotify-mark.svg"), logoSize: Qt.size(96, 96) }
+  // kind "drawer": a desktop app kept in a hidden Hyprland drawer by bin/musicbox.
+  // kind "radio":  the Radio Atlas plugin (akshar.radio-atlas), whose own
+  //                player and globe panel the widget calls into.
+  readonly property var allSources: [
+    { id: "plexamp", name: "Plexamp", label: "Plexamp", kind: "drawer", match: /plexamp/,
+      logo: Qt.resolvedUrl("assets/plexamp-mark.svg"), logoSize: Qt.size(96, 75) },
+    { id: "spotify", name: "Spotify", label: "Spotify", kind: "drawer", match: /spotify/,
+      logo: Qt.resolvedUrl("assets/spotify-mark.svg"), logoSize: Qt.size(96, 96) },
+    { id: "radio", name: "Radio Atlas", label: "Radio", kind: "radio", match: /radio[ _.-]?atlas/,
+      logo: Qt.resolvedUrl("assets/radio-atlas-mark.svg"), logoSize: Qt.size(96, 96) }
   ]
+  // Radio Atlas is offered only when its plugin is installed.
+  property bool radioInstalled: false
+  readonly property var sources: allSources.filter(function(s) { return s.kind !== "radio" || radioInstalled })
+
+  readonly property string radioDir: Quickshell.env("HOME") + "/.config/omarchy/plugins/akshar.radio-atlas"
+  FileView {
+    path: root.radioDir + "/manifest.json"
+    printErrors: false
+    onLoaded: root.radioInstalled = true
+    onLoadFailed: root.radioInstalled = false
+  }
 
   // "auto" follows whichever app is playing; otherwise one app is pinned.
   property string choice: "auto"
@@ -82,8 +100,12 @@ BarWidget {
   function close() { popupOpen = false }
 
   function sourceById(id) {
-    for (var i = 0; i < sources.length; i++) if (sources[i].id === id) return sources[i]
-    return sources[0]
+    for (var i = 0; i < allSources.length; i++) if (allSources[i].id === id) return allSources[i]
+    return allSources[0]
+  }
+
+  function isKnown(id) {
+    return allSources.some(function(s) { return s.id === id })
   }
 
   function firstSource(test) {
@@ -94,7 +116,7 @@ BarWidget {
   function isSource(p, id) {
     if (!p) return false
     var haystack = [p.identity, p.desktopEntry, p.dbusName].join(" ").toLowerCase()
-    return haystack.indexOf(id) !== -1
+    return sourceById(id).match.test(haystack)
   }
 
   // The playing instance wins if an app somehow shows up twice.
@@ -110,20 +132,23 @@ BarWidget {
   }
 
   function setChoice(id) {
-    if (id !== "auto" && !sources.some(function(s) { return s.id === id })) return
+    if (id !== "auto" && !isKnown(id)) return
     choice = id
     if (id !== "auto") lastActive = id
     choiceFile.setText(id + "\n")
   }
 
-  // The picked source survives shell restarts.
+  // The picked source survives shell restarts, and every bar (one per
+  // monitor) follows the file, so they all switch together.
   FileView {
     id: choiceFile
     path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/halprez.musicbox-source"
     printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
     onLoaded: {
       var id = text().trim()
-      if (id === "auto" || root.sources.some(function(s) { return s.id === id })) {
+      if (id === "auto" || root.isKnown(id)) {
         root.choice = id
         if (id !== "auto") root.lastActive = id
       }
@@ -152,7 +177,14 @@ BarWidget {
   readonly property string windowScript: String(Qt.resolvedUrl("bin/musicbox")).replace(/^file:\/\//, "")
 
   function drawer(action) {
-    if (root.bar) root.bar.run("'" + windowScript + "' " + activeSource + " " + action)
+    if (!root.bar) return
+    if (source.kind === "radio") {
+      // Radio Atlas: start resumes the last station, show opens its globe.
+      if (action === "start") root.bar.run("'" + radioDir + "/radio-player' resume")
+      else if (action === "show") root.bar.run("omarchy-shell shell summon akshar.radio-atlas '{}'")
+      return
+    }
+    root.bar.run("'" + windowScript + "' " + activeSource + " " + action)
   }
 
   function showApp() {
@@ -289,7 +321,7 @@ BarWidget {
           Button {
             required property string modelData
             width: picker.buttonWidth
-            text: modelData === "auto" ? strings.t("popup.auto") : root.sourceById(modelData).name
+            text: modelData === "auto" ? strings.t("popup.auto") : root.sourceById(modelData).label
             tooltipText: modelData === "auto" ? strings.t("popup.autoHint") : ""
             foreground: root.fg
             selected: root.choice === modelData
@@ -495,14 +527,14 @@ BarWidget {
         spacing: Style.space(6)
 
         Button {
-          width: root.running ? (parent.width - parent.spacing) * 0.6 : parent.width
+          width: root.running && root.source.kind === "drawer" ? (parent.width - parent.spacing) * 0.6 : parent.width
           iconText: root.glyphOpen
           text: (root.running ? strings.t("popup.open") : strings.t("popup.launch")).arg(root.appName)
           foreground: root.fg
           onClicked: root.showApp()
         }
         Button {
-          visible: root.running
+          visible: root.running && root.source.kind === "drawer"
           width: (parent.width - parent.spacing) * 0.4
           iconText: root.glyphHide
           text: strings.t("popup.hide")
