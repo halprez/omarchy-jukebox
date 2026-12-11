@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "halprez.plexamp",
+  "name": "Plexamp",
+  "version": "1.0.0",
+  "author": "halprez",
+  "license": "MIT",
+  "description": "Plexamp in the Omarchy bar: now playing, playback controls, seek, shuffle, repeat and volume, with Plexamp kept running in a hidden Hyprland drawer.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Plexamp",
+    "description": "See what Plexamp is playing and control it from the bar.",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

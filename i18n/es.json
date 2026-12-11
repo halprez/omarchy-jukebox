@@ -1,0 +1,12 @@
+{
+  "tooltip.notRunning": "Plexamp no está abierto — clic central para iniciarlo",
+  "tooltip.idle": "Plexamp",
+  "popup.nothingPlaying": "No suena nada",
+  "popup.notRunning": "Plexamp no está abierto",
+  "popup.open": "Mostrar Plexamp",
+  "popup.launch": "Iniciar Plexamp",
+  "popup.shuffle": "Aleatorio",
+  "popup.repeat": "Repetir",
+  "popup.volume": "Volumen",
+  "popup.hide": "Ocultar"
+}
