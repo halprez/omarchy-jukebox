@@ -12,7 +12,7 @@ while the app itself keeps running out of sight.
 
 - **Pick the source**: Plexamp, Spotify, Radio Atlas, or **Auto**, which follows whichever is playing.
   The choice is remembered.
-- **Just the app's mark on the bar**: bright while playing, faded while paused or closed.
+- **A jukebox on the bar**, in your theme's colour: bright while playing, faded while paused or closed. The card shows the source's own logo.
 - **Now playing card**: cover art, title, artist and album.
 - **Playback controls**: play/pause, previous, next, shuffle and repeat (where the app supports them).
 - **Seek bar** with elapsed and total time, and the app's **volume**.

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
@@ -64,6 +65,7 @@ BarWidget {
   readonly property var source: sourceById(activeSource)
   readonly property string appName: source.name
   readonly property url logoUrl: source.logo
+  readonly property url jukeboxUrl: Qt.resolvedUrl("assets/jukebox.svg")
 
   readonly property var player: findPlayer(players, activeSource)
   readonly property bool running: player !== null
@@ -271,15 +273,28 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     tooltipText: root.popupOpen ? "" : root.tooltip()
+    // A jukebox in the bar's colour, whatever the source; the source's own
+    // logo is in the card.
     iconComponent: Component {
-      Image {
-        source: root.logoUrl
-        sourceSize: root.source.logoSize
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        mipmap: true
-        // Full colour while playing, faded while paused or not running.
+      Item {
+        // Full strength while playing, faded while paused or not running.
         opacity: root.isPlaying ? 1 : (root.running ? 0.6 : 0.35)
+        Image {
+          id: jukebox
+          anchors.fill: parent
+          source: root.jukeboxUrl
+          sourceSize: Qt.size(96, 96)
+          fillMode: Image.PreserveAspectFit
+          smooth: true
+          mipmap: true
+          visible: false
+        }
+        MultiEffect {
+          anchors.fill: jukebox
+          source: jukebox
+          colorization: 1.0
+          colorizationColor: root.barFg
+        }
       }
     }
     onPressed: function(mouseButton) {
