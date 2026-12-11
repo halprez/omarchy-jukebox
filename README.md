@@ -3,7 +3,7 @@
 A bar widget for [Omarchy](https://omarchy.org) that puts your music in the bar:
 [Plexamp](https://www.plex.tv/plexamp/), [Spotify](https://www.spotify.com/download/linux/) or
 live radio from the [Radio Atlas](https://github.com/AksharP5/omarchy-radio-atlas) plugin.
-A jukebox icon opens a card with what is playing and the controls, and lets you pick the source,
+A lightning bolt in the bar, after the classic Winamp mark, opens a card with what is playing and the controls, and lets you pick the source,
 while the app itself keeps running out of sight.
 
 The plugin installs as `halprez.musicbox`, so that is the name its folder, commands and IPC use.
@@ -14,8 +14,10 @@ The plugin installs as `halprez.musicbox`, so that is the name its folder, comma
 
 - **Pick the source**: Plexamp, Spotify, Radio Atlas, or **Auto**, which follows whichever is playing.
   The choice is remembered.
-- **A jukebox on the bar**, in your theme's colour: bright while playing, faded while paused or
-  closed. The card shows the source's own logo.
+- **One source at a time**: start one (from the card, the bar or the app itself) and whatever else
+  was playing pauses.
+- **A Winamp-style lightning bolt on the bar**: bright while playing, softer while paused, faded when
+  the source is closed. The card shows the source's own logo.
 - **Now playing card**: cover art, title, artist and album.
 - **Playback controls**: play/pause, previous, next, shuffle and repeat (where the app supports them).
 - **Seek bar** with elapsed and total time, and the app's **volume**.
@@ -45,7 +47,7 @@ omarchy plugin add https://github.com/halprez/omarchy-jukebox.git --enable
 `require("hypr.musicbox")` to `~/.config/hypr/hyprland.lua` (after a backup), checks Hyprland
 reports no config errors, and starts Plexamp hidden if it is installed.
 
-If the jukebox does not show up on the bar right away, run `omarchy restart shell`. To move it, use
+If the bolt does not show up on the bar right away, run `omarchy restart shell`. To move it, use
 `omarchy bar put halprez.musicbox --section right` (or `left`, `center`).
 
 ### Your Spotify account
@@ -139,9 +141,9 @@ o.bind("SUPER + SHIFT + P", "Jukebox", "omarchy-shell halprez.musicbox toggle")
 
 ## Notes
 
-- Not affiliated with Plex, Spotify or Radio Atlas. The Plexamp mark comes from the icon Plexamp
-  ships and belongs to Plex; the Spotify icon is a trademark of Spotify AB. The jukebox and globe
-  icons were drawn for this plugin.
+- Not affiliated with Plex, Spotify, Radio Atlas or Winamp. The Plexamp mark comes from the icon Plexamp
+  ships and belongs to Plex; the Spotify icon is a trademark of Spotify AB. The lightning bolt (a
+  nod to the classic Winamp logo, not a copy of it) and the globe were drawn for this plugin.
 - Tested with Plexamp 4.13, Spotify 1.3.12 and Radio Atlas 0.2.0 on Omarchy with Hyprland 0.57
   (Lua config).
 

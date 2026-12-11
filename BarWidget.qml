@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
@@ -52,7 +51,29 @@ BarWidget {
 
   readonly property var players: Mpris.players ? Mpris.players.values : []
   readonly property string playingSource: firstSource(function(id) { var p = findPlayer(players, id); return p && p.isPlaying })
-  onPlayingSourceChanged: if (playingSource) lastActive = playingSource
+
+  // Only one source plays at a time: when one starts (from the card, the bar
+  // or the app itself), every other source that is playing gets paused.
+  readonly property string playingKey: sources.filter(function(s) {
+    var p = findPlayer(players, s.id); return p && p.isPlaying
+  }).map(function(s) { return s.id }).join(",")
+  property var wasPlaying: []
+  onPlayingKeyChanged: {
+    var now = playingKey ? playingKey.split(",") : []
+    var started = now.filter(function(id) { return wasPlaying.indexOf(id) === -1 })
+    wasPlaying = now
+    if (started.length === 0) return
+    var keep = started[0]
+    lastActive = keep
+    for (var i = 0; i < now.length; i++) if (now[i] !== keep) pauseSource(now[i])
+  }
+
+  function pauseSource(id) {
+    var p = findPlayer(players, id)
+    if (!p || !p.isPlaying) return
+    if (p.canPause) p.pause()
+    else if (p.canTogglePlaying) p.togglePlaying()
+  }
 
   readonly property string activeSource: {
     if (choice !== "auto") return choice
@@ -65,7 +86,6 @@ BarWidget {
   readonly property var source: sourceById(activeSource)
   readonly property string appName: source.name
   readonly property url logoUrl: source.logo
-  readonly property url jukeboxUrl: Qt.resolvedUrl("assets/jukebox.svg")
 
   readonly property var player: findPlayer(players, activeSource)
   readonly property bool running: player !== null
@@ -273,27 +293,18 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     tooltipText: root.popupOpen ? "" : root.tooltip()
-    // A jukebox in the bar's colour, whatever the source; the source's own
+    // A Winamp-style lightning bolt, whatever the source; the source's own
     // logo is in the card.
     iconComponent: Component {
       Item {
-        // Full strength while playing, faded while paused or not running.
-        opacity: root.isPlaying ? 1 : (root.running ? 0.6 : 0.35)
-        Image {
-          id: jukebox
-          anchors.fill: parent
-          source: root.jukeboxUrl
-          sourceSize: Qt.size(96, 96)
-          fillMode: Image.PreserveAspectFit
-          smooth: true
-          mipmap: true
-          visible: false
-        }
-        MultiEffect {
-          anchors.fill: jukebox
-          source: jukebox
-          colorization: 1.0
-          colorizationColor: root.barFg
+        width: button.iconSize
+        height: button.iconSize
+        BoltIcon {
+          anchors.centerIn: parent
+          iconSize: button.iconSize
+          // Full strength while playing, a little softer while paused, faded
+          // when the source is not running.
+          opacity: root.isPlaying ? 1 : (root.running ? 0.8 : 0.45)
         }
       }
     }
