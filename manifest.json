@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "halprez.musicbox",
-  "name": "Musicbox",
+  "name": "Jukebox",
   "version": "2.1.0",
   "author": "halprez",
   "license": "MIT",
@@ -9,7 +9,7 @@
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
-    "displayName": "Musicbox",
+    "displayName": "Jukebox",
     "description": "See what Plexamp, Spotify or Radio Atlas is playing and control it from the bar.",
     "category": "Media",
     "allowMultiple": false,

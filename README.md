@@ -1,10 +1,12 @@
-# Musicbox for Omarchy
+# Jukebox for Omarchy
 
 A bar widget for [Omarchy](https://omarchy.org) that puts your music in the bar:
 [Plexamp](https://www.plex.tv/plexamp/), [Spotify](https://www.spotify.com/download/linux/) or
 live radio from the [Radio Atlas](https://github.com/AksharP5/omarchy-radio-atlas) plugin.
-A single icon opens a card with what is playing and the controls, and lets you pick the source,
+A jukebox icon opens a card with what is playing and the controls, and lets you pick the source,
 while the app itself keeps running out of sight.
+
+The plugin installs as `halprez.musicbox`, so that is the name its folder, commands and IPC use.
 
 ![Popup](assets/popup.png)
 
@@ -12,7 +14,8 @@ while the app itself keeps running out of sight.
 
 - **Pick the source**: Plexamp, Spotify, Radio Atlas, or **Auto**, which follows whichever is playing.
   The choice is remembered.
-- **A jukebox on the bar**, in your theme's colour: bright while playing, faded while paused or closed. The card shows the source's own logo.
+- **A jukebox on the bar**, in your theme's colour: bright while playing, faded while paused or
+  closed. The card shows the source's own logo.
 - **Now playing card**: cover art, title, artist and album.
 - **Playback controls**: play/pause, previous, next, shuffle and repeat (where the app supports them).
 - **Seek bar** with elapsed and total time, and the app's **volume**.
@@ -42,7 +45,8 @@ omarchy plugin add https://github.com/halprez/omarchy-jukebox.git --enable
 `require("hypr.musicbox")` to `~/.config/hypr/hyprland.lua` (after a backup), checks Hyprland
 reports no config errors, and starts Plexamp hidden if it is installed.
 
-If the icon does not show up on the bar right away, run `omarchy restart shell`.
+If the jukebox does not show up on the bar right away, run `omarchy restart shell`. To move it, use
+`omarchy bar put halprez.musicbox --section right` (or `left`, `center`).
 
 ### Your Spotify account
 
@@ -113,7 +117,7 @@ omarchy-shell halprez.musicbox status             # JSON: choice, source, runnin
 For example, in `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER + SHIFT + P", "Musicbox", "omarchy-shell halprez.musicbox toggle")
+o.bind("SUPER + SHIFT + P", "Jukebox", "omarchy-shell halprez.musicbox toggle")
 ```
 
 ## Privacy and security
@@ -135,9 +139,11 @@ o.bind("SUPER + SHIFT + P", "Musicbox", "omarchy-shell halprez.musicbox toggle")
 
 ## Notes
 
-- Not affiliated with Plex, Spotify or Radio Atlas. The Plexamp mark comes from the icon Plexamp ships and belongs
-  to Plex; the Spotify icon is a trademark of Spotify AB.
-- Tested with Plexamp 4.13, Spotify 1.3.12 and Radio Atlas 0.2.0 on Omarchy with Hyprland 0.57 (Lua config).
+- Not affiliated with Plex, Spotify or Radio Atlas. The Plexamp mark comes from the icon Plexamp
+  ships and belongs to Plex; the Spotify icon is a trademark of Spotify AB. The jukebox and globe
+  icons were drawn for this plugin.
+- Tested with Plexamp 4.13, Spotify 1.3.12 and Radio Atlas 0.2.0 on Omarchy with Hyprland 0.57
+  (Lua config).
 
 ## Uninstall
 
