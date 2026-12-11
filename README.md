@@ -28,6 +28,16 @@ The plugin installs as `halprez.musicbox`, so that is the name its folder, comma
 
 ![Bar](assets/bar.png)
 
+## Icons
+
+![Icons](assets/icons.png)
+
+- **Bar**: a lightning bolt in yellow and orange, a nod to the classic Winamp logo. It is drawn
+  natively at the bar's size, so it stays sharp. Bright while playing, softer while paused, faded
+  when the source is closed.
+- **In the card**: the logo of the source you are listening to, Plexamp, Spotify or Radio Atlas, as
+  the cover placeholder when a track has no art.
+
 ## Install
 
 You need at least one of the desktop apps for Linux:
@@ -106,7 +116,7 @@ Set `PLEXAMP_CMD` or `SPOTIFY_CMD` to start an app some other way.
 For keybindings or scripts:
 
 ```bash
-omarchy-shell halprez.musicbox toggle             # open/close the card
+omarchy-shell halprez.musicbox toggle             # open/close the card on the focused monitor
 omarchy-shell halprez.musicbox setSource spotify  # auto, plexamp, spotify or radio
 omarchy-shell halprez.musicbox playPause
 omarchy-shell halprez.musicbox next

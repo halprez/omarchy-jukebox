@@ -119,7 +119,17 @@ BarWidget {
   property bool popupOpen: false
   readonly property bool acceptsUnderFullscreen: true
 
+  // open/close/opened let `omarchy-shell shell toggle halprez.musicbox` pick
+  // the copy on the focused monitor (there is one per bar).
+  readonly property bool opened: popupOpen
+  function open() { popupOpen = true }
   function close() { popupOpen = false }
+
+  // The IPC target reaches only one of the copies, so route card opening
+  // through the bar, which knows which monitor has focus.
+  function routePopup(how) {
+    if (root.bar) root.bar.run("omarchy-shell shell " + how + " halprez.musicbox '{}'")
+  }
 
   function sourceById(id) {
     for (var i = 0; i < allSources.length; i++) if (allSources[i].id === id) return allSources[i]
@@ -259,9 +269,9 @@ BarWidget {
   // For keybindings and scripts: omarchy-shell halprez.musicbox <method>
   ShellIpc {
     target: "halprez.musicbox"
-    function toggle(): void { root.popupOpen = !root.popupOpen }
-    function open(): void { root.popupOpen = true }
-    function close(): void { root.close() }
+    function toggle(): void { root.routePopup("toggle") }
+    function open(): void { root.routePopup("summon") }
+    function close(): void { root.broadcast("close") }
     function playPause(): void { root.playPause() }
     function next(): void { root.next() }
     function previous(): void { root.previous() }
