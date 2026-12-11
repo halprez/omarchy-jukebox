@@ -1,0 +1,177 @@
+#!/bin/bash
+# Keeps each music app running in its own hidden Hyprland special workspace
+# (a "drawer": special:plexamp, special:spotify) and shows or hides it on
+# demand. Closing a music app's window can quit it, so hiding it in the drawer
+# is what keeps the music playing.
+#
+#   musicbox <source> start    launch the app hidden, if it is not running
+#   musicbox <source> show     launch it if needed and bring its drawer up
+#   musicbox <source> hide     put its drawer away
+#   musicbox <source> toggle   show or hide
+#   musicbox setup             hook the drawers into Hyprland (window rules + Plexamp at login)
+#   musicbox unsetup           undo setup
+#
+# <source> is plexamp or spotify. Override how an app starts with
+# PLEXAMP_CMD or SPOTIFY_CMD.
+
+set -u
+
+PLUGIN_DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+HYPR_DIR="$HOME/.config/hypr"
+REQUIRE_LINE='require("hypr.musicbox")'
+COMMENT_LINE='-- Music app drawers for the halprez.musicbox bar widget.'
+
+usage() {
+  echo "usage: musicbox plexamp|spotify start|show|hide|toggle" >&2
+  echo "       musicbox setup|unsetup" >&2
+  exit 2
+}
+
+# ------------------------------------------------------------------ sources
+
+SOURCE=""
+NAME=""
+WS=""
+
+select_source() {
+  case "$1" in
+    plexamp) SOURCE=plexamp; NAME="Plexamp" ;;
+    spotify) SOURCE=spotify; NAME="Spotify" ;;
+    *) usage ;;
+  esac
+  WS="special:$SOURCE"
+}
+
+desktop_entry_exists() {
+  [[ -n $(find ~/.local/share/applications /usr/share/applications /var/lib/flatpak/exports/share/applications ~/.local/share/flatpak/exports/share/applications \
+    -maxdepth 1 -iname "$1" 2>/dev/null | head -n1) ]]
+}
+
+# How to start the app: its *_CMD override, else its desktop entry, else the Flatpak.
+launch_command() {
+  case "$SOURCE" in
+    plexamp)
+      if [[ -n ${PLEXAMP_CMD:-} ]]; then echo "$PLEXAMP_CMD"
+      elif desktop_entry_exists plexamp.desktop; then echo "uwsm-app -- plexamp.desktop"
+      elif flatpak info com.plexamp.Plexamp >/dev/null 2>&1; then echo "flatpak run com.plexamp.Plexamp"
+      fi ;;
+    spotify)
+      if [[ -n ${SPOTIFY_CMD:-} ]]; then echo "$SPOTIFY_CMD"
+      elif desktop_entry_exists spotify.desktop; then echo "uwsm-app -- spotify.desktop"
+      elif flatpak info com.spotify.Client >/dev/null 2>&1; then echo "flatpak run com.spotify.Client"
+      fi ;;
+  esac
+}
+
+window() {
+  hyprctl clients -j | jq -r --arg re "^$SOURCE\$" '[.[] | select(.class | test($re; "i"))][0].address // empty'
+}
+
+window_workspace() {
+  hyprctl clients -j | jq -r --arg a "$1" '.[] | select(.address == $a) | .workspace.name'
+}
+
+drawer_visible() {
+  hyprctl monitors -j | jq -e --arg ws "$WS" 'any(.[]; .specialWorkspace.name == $ws)' >/dev/null
+}
+
+toggle_drawer() {
+  hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$SOURCE\")" >/dev/null
+}
+
+launch() {
+  # The window rules in hypr/musicbox.lua put the window in its drawer.
+  local cmd
+  cmd=$(launch_command)
+  if [[ -z $cmd ]]; then
+    notify-send "$NAME" "$NAME is not installed" 2>/dev/null
+    echo "$NAME not found; install it or set ${SOURCE^^}_CMD" >&2
+    exit 1
+  fi
+  setsid bash -c "$cmd" >/dev/null 2>&1 &
+}
+
+wait_for_window() {
+  local addr
+  for _ in $(seq 1 60); do
+    addr=$(window)
+    [[ -n $addr ]] && { echo "$addr"; return 0; }
+    sleep 0.25
+  done
+  return 1
+}
+
+show() {
+  local addr
+  addr=$(window)
+  if [[ -z $addr ]]; then
+    launch
+    addr=$(wait_for_window) || exit 1
+  fi
+  # A window the user moved out of its drawer is just focused where it is.
+  if [[ $(window_workspace "$addr") != "$WS" ]]; then
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+    return
+  fi
+  drawer_visible || toggle_drawer
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+}
+
+hide() {
+  drawer_visible && toggle_drawer
+  return 0
+}
+
+# -------------------------------------------------------------------- setup
+
+setup() {
+  [[ -f $HYPR_DIR/hyprland.lua ]] || { echo "No $HYPR_DIR/hyprland.lua (Omarchy uses a Lua Hyprland config)" >&2; exit 1; }
+  ln -sf "$PLUGIN_DIR/hypr/musicbox.lua" "$HYPR_DIR/musicbox.lua"
+  if ! grep -qF "$REQUIRE_LINE" "$HYPR_DIR/hyprland.lua"; then
+    cp "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.lua.bak.$(date +%s)"
+    printf '\n%s\n%s\n' "$COMMENT_LINE" "$REQUIRE_LINE" >>"$HYPR_DIR/hyprland.lua"
+  fi
+  hyprctl reload >/dev/null
+  local errors
+  errors=$(hyprctl configerrors)
+  if [[ -n ${errors//[[:space:]]/} ]]; then
+    echo "Hyprland reported config errors:" >&2
+    echo "$errors" >&2
+    exit 1
+  fi
+  echo "Music drawers set up."
+  select_source plexamp
+  if [[ -n $(launch_command) && -z $(window) ]]; then
+    echo "Starting Plexamp hidden..."
+    launch
+  fi
+}
+
+unsetup() {
+  if [[ -f $HYPR_DIR/hyprland.lua ]] && grep -qF "$REQUIRE_LINE" "$HYPR_DIR/hyprland.lua"; then
+    cp "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.lua.bak.$(date +%s)"
+    grep -vxF -e "$COMMENT_LINE" -e "$REQUIRE_LINE" "$HYPR_DIR/hyprland.lua" >"$HYPR_DIR/hyprland.lua.tmp"
+    cat "$HYPR_DIR/hyprland.lua.tmp" >"$HYPR_DIR/hyprland.lua" && rm "$HYPR_DIR/hyprland.lua.tmp"
+  fi
+  [[ -L $HYPR_DIR/musicbox.lua ]] && rm "$HYPR_DIR/musicbox.lua"
+  hyprctl reload >/dev/null
+  echo "Music drawers removed from Hyprland."
+}
+
+# --------------------------------------------------------------------- main
+
+case "${1:-}" in
+  setup) setup; exit ;;
+  unsetup) unsetup; exit ;;
+  "") usage ;;
+esac
+
+select_source "$1"
+case "${2:-toggle}" in
+  start)
+    if [[ -n $(launch_command) ]]; then [[ -n $(window) ]] || launch; fi ;;
+  show) show ;;
+  hide) hide ;;
+  toggle) if drawer_visible; then hide; else show; fi ;;
+  *) usage ;;
+esac

@@ -1,24 +1,53 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 
-// Plexamp in the bar. Plexamp publishes itself over MPRIS, so this widget
-// picks its player out of Mpris.players and drives it directly.
+// Plexamp and Spotify in the bar. Both publish themselves over MPRIS, so this
+// widget picks the chosen app's player out of Mpris.players and drives it
+// directly.
 //
-//   left/right click  popup: cover art, track, progress, controls, volume,
-//                     show or hide the full Plexamp window
-//   middle click      play / pause (launches Plexamp when it is not running)
+//   left/right click  popup: source picker (Auto, Plexamp, Spotify), cover
+//                     art, track, progress, controls, volume, show or hide
+//                     the full app window
+//   middle click      play / pause (launches the app when it is not running)
 //   scroll            previous / next track
 BarWidget {
   id: root
-  moduleName: "halprez.plexamp"
+  moduleName: "halprez.musicbox"
 
-  // ------------------------------------------------------------------ player
+  // ----------------------------------------------------------------- sources
+
+  readonly property var sources: [
+    { id: "plexamp", name: "Plexamp", logo: Qt.resolvedUrl("assets/plexamp-mark.svg"), logoSize: Qt.size(96, 75) },
+    { id: "spotify", name: "Spotify", logo: Qt.resolvedUrl("assets/spotify-mark.svg"), logoSize: Qt.size(96, 96) }
+  ]
+
+  // "auto" follows whichever app is playing; otherwise one app is pinned.
+  property string choice: "auto"
+  // The app that played most recently, so Auto keeps it when both pause.
+  property string lastActive: "plexamp"
 
   readonly property var players: Mpris.players ? Mpris.players.values : []
-  readonly property var player: findPlayer(players)
+  readonly property string playingSource: firstSource(function(id) { var p = findPlayer(players, id); return p && p.isPlaying })
+  onPlayingSourceChanged: if (playingSource) lastActive = playingSource
+
+  readonly property string activeSource: {
+    if (choice !== "auto") return choice
+    var last = findPlayer(players, lastActive)
+    if (last && last.isPlaying) return lastActive
+    if (playingSource) return playingSource
+    if (last) return lastActive
+    return firstSource(function(id) { return findPlayer(players, id) !== null }) || lastActive
+  }
+  readonly property var source: sourceById(activeSource)
+  readonly property string appName: source.name
+  readonly property url logoUrl: source.logo
+
+  readonly property var player: findPlayer(players, activeSource)
   readonly property bool running: player !== null
   readonly property bool isPlaying: running && !!player.isPlaying
   readonly property bool hasTrack: running && !!(player.trackTitle || player.trackArtist)
@@ -52,22 +81,53 @@ BarWidget {
 
   function close() { popupOpen = false }
 
-  function isPlexamp(p) {
-    if (!p) return false
-    var haystack = [p.identity, p.desktopEntry, p.dbusName].join(" ").toLowerCase()
-    return haystack.indexOf("plexamp") !== -1
+  function sourceById(id) {
+    for (var i = 0; i < sources.length; i++) if (sources[i].id === id) return sources[i]
+    return sources[0]
   }
 
-  // The playing instance wins if Plexamp somehow shows up twice.
-  function findPlayer(list) {
+  function firstSource(test) {
+    for (var i = 0; i < sources.length; i++) if (test(sources[i].id)) return sources[i].id
+    return ""
+  }
+
+  function isSource(p, id) {
+    if (!p) return false
+    var haystack = [p.identity, p.desktopEntry, p.dbusName].join(" ").toLowerCase()
+    return haystack.indexOf(id) !== -1
+  }
+
+  // The playing instance wins if an app somehow shows up twice.
+  function findPlayer(list, id) {
     var found = null
     for (var i = 0; i < list.length; i++) {
       var p = list[i]
-      if (!isPlexamp(p)) continue
+      if (!isSource(p, id)) continue
       if (p.isPlaying) return p
       if (!found) found = p
     }
     return found
+  }
+
+  function setChoice(id) {
+    if (id !== "auto" && !sources.some(function(s) { return s.id === id })) return
+    choice = id
+    if (id !== "auto") lastActive = id
+    choiceFile.setText(id + "\n")
+  }
+
+  // The picked source survives shell restarts.
+  FileView {
+    id: choiceFile
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/halprez.musicbox-source"
+    printErrors: false
+    onLoaded: {
+      var id = text().trim()
+      if (id === "auto" || root.sources.some(function(s) { return s.id === id })) {
+        root.choice = id
+        if (id !== "auto") root.lastActive = id
+      }
+    }
   }
 
   // Track metadata comes from outside the shell: keep it a bounded plain string.
@@ -87,13 +147,12 @@ BarWidget {
 
   // ----------------------------------------------------------------- actions
 
-  // Plexamp quits when its window closes, so it lives in a hidden Hyprland
-  // drawer (special:plexamp) that bin/plexamp-window shows and hides.
-  readonly property string windowScript: String(Qt.resolvedUrl("bin/plexamp-window")).replace(/^file:\/\//, "")
-  readonly property url logoUrl: Qt.resolvedUrl("assets/plexamp-mark.svg")
+  // A music app can quit when its window closes, so each one lives in a
+  // hidden Hyprland drawer (special:<source>) that bin/musicbox shows and hides.
+  readonly property string windowScript: String(Qt.resolvedUrl("bin/musicbox")).replace(/^file:\/\//, "")
 
   function drawer(action) {
-    if (root.bar) root.bar.run("'" + windowScript + "' " + action)
+    if (root.bar) root.bar.run("'" + windowScript + "' " + activeSource + " " + action)
   }
 
   function showApp() {
@@ -128,8 +187,8 @@ BarWidget {
   }
 
   function tooltip() {
-    if (!running) return strings.t("tooltip.notRunning")
-    if (!hasTrack) return strings.t("tooltip.idle")
+    if (!running) return strings.t("tooltip.notRunning").arg(appName)
+    if (!hasTrack) return appName
     return title + (artist ? " — " + artist : "")
   }
 
@@ -143,9 +202,9 @@ BarWidget {
   }
 
 
-  // For keybindings and scripts: omarchy-shell halprez.plexamp <method>
+  // For keybindings and scripts: omarchy-shell halprez.musicbox <method>
   ShellIpc {
-    target: "halprez.plexamp"
+    target: "halprez.musicbox"
     function toggle(): void { root.popupOpen = !root.popupOpen }
     function open(): void { root.popupOpen = true }
     function close(): void { root.close() }
@@ -154,8 +213,11 @@ BarWidget {
     function previous(): void { root.previous() }
     function show(): void { root.showApp() }
     function hide(): void { root.hideApp() }
+    function setSource(id: string): void { root.setChoice(id) }
     function status(): string {
       return JSON.stringify({
+        choice: root.choice,
+        source: root.activeSource,
         running: root.running,
         playing: root.isPlaying,
         title: root.title,
@@ -180,7 +242,7 @@ BarWidget {
     iconComponent: Component {
       Image {
         source: root.logoUrl
-        sourceSize: Qt.size(96, 75)
+        sourceSize: root.source.logoSize
         fillMode: Image.PreserveAspectFit
         smooth: true
         mipmap: true
@@ -214,6 +276,28 @@ BarWidget {
       width: parent.width
       spacing: Style.space(10)
 
+      // Source picker: Auto, then one button per app
+      Row {
+        id: picker
+        width: parent.width
+        spacing: Style.space(4)
+        readonly property var choices: ["auto"].concat(root.sources.map(function(s) { return s.id }))
+        readonly property real buttonWidth: (width - spacing * (choices.length - 1)) / choices.length
+
+        Repeater {
+          model: picker.choices
+          Button {
+            required property string modelData
+            width: picker.buttonWidth
+            text: modelData === "auto" ? strings.t("popup.auto") : root.sourceById(modelData).name
+            tooltipText: modelData === "auto" ? strings.t("popup.autoHint") : ""
+            foreground: root.fg
+            selected: root.choice === modelData
+            onClicked: root.setChoice(modelData)
+          }
+        }
+      }
+
       // Cover art and track info
       Row {
         spacing: Style.space(10)
@@ -242,7 +326,7 @@ BarWidget {
             width: parent.width * 0.6
             height: width
             source: root.logoUrl
-            sourceSize: Qt.size(96, 75)
+            sourceSize: root.source.logoSize
             fillMode: Image.PreserveAspectFit
             smooth: true
             visible: albumArt.status !== Image.Ready
@@ -256,7 +340,7 @@ BarWidget {
 
           Text {
             textFormat: Text.PlainText
-            text: root.title || (root.running ? strings.t("popup.nothingPlaying") : strings.t("popup.notRunning"))
+            text: root.title || (root.running ? strings.t("popup.nothingPlaying") : strings.t("popup.notRunning").arg(root.appName))
             color: root.fg
             font.family: root.fontFamily
             font.pixelSize: Style.font.subtitle
@@ -413,7 +497,7 @@ BarWidget {
         Button {
           width: root.running ? (parent.width - parent.spacing) * 0.6 : parent.width
           iconText: root.glyphOpen
-          text: root.running ? strings.t("popup.open") : strings.t("popup.launch")
+          text: (root.running ? strings.t("popup.open") : strings.t("popup.launch")).arg(root.appName)
           foreground: root.fg
           onClicked: root.showApp()
         }
