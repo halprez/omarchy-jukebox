@@ -34,7 +34,7 @@ You need at least one of the desktop apps for Linux:
   button shows up only when it is installed.
 
 ```bash
-omarchy plugin add https://github.com/halprez/omarchy-musicbox.git --enable
+omarchy plugin add https://github.com/halprez/omarchy-jukebox.git --enable
 ~/.config/omarchy/plugins/halprez.musicbox/bin/musicbox setup
 ```
 
